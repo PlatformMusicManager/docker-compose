@@ -1,0 +1,172 @@
+services:
+  db:
+    build:
+      context: ./backend/database/db
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: musicdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d musicdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: "redis:latest"
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries:
+        5
+
+        # --- MinIO Service (S3 Compatible Storage) ---
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000" # API Port
+      - "9001:9001" # Console Port
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # --- Helper to create the bucket automatically ---
+  # createbuckets:
+  #   image: minio/mc
+  #   depends_on:
+  #     minio:
+  #       condition: service_healthy
+  #   entrypoint: >
+  #     /bin/sh -c "
+  #     /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin;
+  #     /usr/bin/mc mb myminio/music-data;
+  #     /usr/bin/mc anonymous set public myminio/music-data;
+  #     exit 0;
+  #     "
+
+  auth:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://admin:admin@db:5432/musicdb
+      USER_CACHE_TTL: 7200
+      SESSION_CACHE_TTL: 3600
+      VERIFY_TTL: 1800
+      VERIFY_ATTEMPTS: 3
+      EMAIL_USER: david.ter.1889@gmail.com
+      EMAIL_PASSWORD: ntumeooqmmfeyrqe
+      JWT_SECRET: AsdasdasdasDsd123123123
+      ACCESS_TOKEN_TTL: 3600
+      REFRESH_TOKEN_TTL: 2592000
+    ports:
+      - "3003:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  soundcloud:
+    build:
+      context: ./backend/soundcloud-service
+      dockerfile: Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://admin:admin@db:5432/musicdb
+      USER_CACHE_TTL: 7200
+      SESSION_CACHE_TTL: 3600
+      VERIFY_TTL: 1800
+      VERIFY_ATTEMPTS: 3
+      ACCESS_TOKEN_TTL: 3600
+      REFRESH_TOKEN_TTL: 2592000
+      JWT_SECRET: AsdasdasdasDsd123123123
+      SOUNDCLOUD_ID: WU4bVxk5Df0g5JC8ULzW77Ry7OM10Lyj
+      S3_URL: http://minio:9000
+      S3_LOGIN: minioadmin
+      S3_PASS: minioadmin
+      S3_BUCKET_NAME: music-data
+    ports:
+      - "3001:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  library:
+    build:
+      context: ./backend/library-service
+      dockerfile: Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: AsdasdasdasDsd123123123
+      SOUNDCLOUD_ID: xXKzFLdhfXAtbaLbKFp4cNoiduLizuYO
+      DATABASE_URL: postgresql://admin:admin@db:5432/musicdb
+      S3_URL: http://localhost:9000
+      S3_LOGIN: minioadmin
+      S3_PASS: minioadmin
+      S3_BUCKET_NAME: music-data
+      USER_CACHE_TTL: 7200
+      SESSION_CACHE_TTL: 3600
+      VERIFY_TTL: 1800
+      VERIFY_ATTEMPTS: 3
+      ACCESS_TOKEN_TTL: 3600
+      REFRESH_TOKEN_TTL: 2592000
+    ports:
+      - "3002:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - auth
+      - soundcloud
+      - library
+
+  nginx:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth
+      - soundcloud
+      - library
+      - frontend
+
+volumes:
+  pg_data:
+  minio_data:
