@@ -71,9 +71,9 @@ services:
       SESSION_CACHE_TTL: 3600
       VERIFY_TTL: 1800
       VERIFY_ATTEMPTS: 3
-      EMAIL_USER: david.ter.1889@gmail.com
-      EMAIL_PASSWORD: ntumeooqmmfeyrqe
-      JWT_SECRET: AsdasdasdasDsd123123123
+      EMAIL_USER: ${EMAIL_USER}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       ACCESS_TOKEN_TTL: 3600
       REFRESH_TOKEN_TTL: 2592000
     ports:
@@ -97,8 +97,8 @@ services:
       VERIFY_ATTEMPTS: 3
       ACCESS_TOKEN_TTL: 3600
       REFRESH_TOKEN_TTL: 2592000
-      JWT_SECRET: AsdasdasdasDsd123123123
-      SOUNDCLOUD_ID: WU4bVxk5Df0g5JC8ULzW77Ry7OM10Lyj
+      JWT_SECRET: ${JWT_SECRET}
+      SOUNDCLOUD_ID: ${SOUNDCLOUD_ID}
       S3_URL: http://minio:9000
       S3_LOGIN: minioadmin
       S3_PASS: minioadmin
@@ -119,8 +119,8 @@ services:
       dockerfile: Dockerfile
     environment:
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: AsdasdasdasDsd123123123
-      SOUNDCLOUD_ID: xXKzFLdhfXAtbaLbKFp4cNoiduLizuYO
+      JWT_SECRET: ${JWT_SECRET}
+      SOUNDCLOUD_ID: ${SOUNDCLOUD_ID}
       DATABASE_URL: postgresql://admin:admin@db:5432/musicdb
       S3_URL: http://localhost:9000
       S3_LOGIN: minioadmin
